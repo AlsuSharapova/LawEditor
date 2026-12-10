@@ -500,31 +500,180 @@ namespace LawEditor.Models.TreeClasses
 
             List<int> IdesofSections = chapter.Sections.Select(s => s.Id).ToList();
 
-            // Сохраняем старые Article IDs для каждой Section
-            var oldArticleIds = chapter.Sections
-                .ToDictionary(s => s.Id, s => s.Articles.Select(a => a.Id).ToList());
+          var  oldArticleIds = chapter.Sections
+     .Where(s => true)
+     .GroupBy(s => s.Id)
+     .ToDictionary(
+         g => g.Key,
+         g => g.First().Articles.Select(a => a.Id).ToList());
 
-            // Сохраняем старые Clause IDs для каждой Article
             var oldClauseIds = chapter.Sections
+                .GroupBy(s => s.Id)
                 .ToDictionary(
-                    s => s.Id,
-                    s => s.Articles.ToDictionary(a => a.Id, a => a.Clauses.Select(c => c.Number).ToList())
-                );
+                    g => g.Key,
+                    g => g.First().Articles
+                        .GroupBy(a => a.Id)
+                        .ToDictionary(
+                            ag => ag.Key,
+                            ag => ag.First().Clauses.Select(c => c.Number).ToList()));
 
-            // Сохраняем старые SubClause IDs для каждой Clause
             var oldSubClauseIds = chapter.Sections
+                .GroupBy(s => s.Id)
                 .ToDictionary(
-                    s => s.Id,
-                    s => s.Articles.ToDictionary(
-                        a => a.Id,
-                        a => a.Clauses.ToDictionary(
-                            c => c.Number,
-                            c => c.SubClauses.Select(sub => sub.Number).ToList())
-                    )
-                );
+                    g => g.Key,
+                    g => g.First().Articles
+                        .GroupBy(a => a.Id)
+                        .ToDictionary(
+                            ag => ag.Key,
+                            ag => ag.First().Clauses
+                                .GroupBy(c => c.Number)
+                                .ToDictionary(
+                                    cg => cg.Key,
+                                    cg => cg.First().SubClauses.Select(sub => sub.Number).ToList())));
+
+
+
+
+            // ── Special Elements of Sections ──
+            List<(int Position, Models.ChangableData.Section section)> SectionsWithImage = chapter.Sections
+                .Select((s, pos) => (Position: pos, section: s))
+                .Where(x => x.section.Image != null)
+                .ToList();
+            List<(int Position, Models.ChangableData.Section section)> SectionsWithTable = chapter.Sections
+                .Select((s, pos) => (Position: pos, section: s))
+                .Where(x => x.section.Table != null)
+                .ToList();
+
+            // ── Special Elements of Articles ──
+            List<(int SectionPosition, int Position, Article article)> ArticlesWithEndnoteId = chapter.Sections
+                .Select((s, sPos) => (s, sPos))
+                .SelectMany(x => x.s.Articles.Select((a, pos) => (SectionPosition: x.sPos, Position: pos, article: a)))
+                .Where(x => !string.IsNullOrEmpty(x.article.EndnoteId))
+                .ToList();
+            List<(int SectionPosition, int Position, Article article)> ArticlesWithImage = chapter.Sections
+                .Select((s, sPos) => (s, sPos))
+                .SelectMany(x => x.s.Articles.Select((a, pos) => (SectionPosition: x.sPos, Position: pos, article: a)))
+                .Where(x => x.article.Image != null)
+                .ToList();
+            List<(int SectionPosition, int Position, Article article)> ArticlesWithTable = chapter.Sections
+                .Select((s, sPos) => (s, sPos))
+                .SelectMany(x => x.s.Articles.Select((a, pos) => (SectionPosition: x.sPos, Position: pos, article: a)))
+                .Where(x => x.article.Table != null)
+                .ToList();
+
+            // ── Special Elements of Clauses ──
+            List<(int SectionPosition, int ArticlePosition, string ArticleTitle, int Position, Clause clause)> ClausesWithEndnoteId = chapter.Sections
+                .Select((s, sPos) => (s, sPos))
+                .SelectMany(x => x.s.Articles.Select((a, aPos) => (x.sPos, a, aPos)))
+                .SelectMany(x => x.a.Clauses.Select((c, pos) => (
+                    SectionPosition: x.sPos,
+                    ArticlePosition: x.aPos,
+                    ArticleTitle: x.a.Title,
+                    Position: pos,
+                    clause: c)))
+                .Where(x => !string.IsNullOrEmpty(x.clause.EndnoteId))
+                .ToList();
+            List<(int SectionPosition, int ArticlePosition, string ArticleTitle, int Position, Clause clause)> ClausesWithImage = chapter.Sections
+                .Select((s, sPos) => (s, sPos))
+                .SelectMany(x => x.s.Articles.Select((a, aPos) => (x.sPos, a, aPos)))
+                .SelectMany(x => x.a.Clauses.Select((c, pos) => (
+                    SectionPosition: x.sPos,
+                    ArticlePosition: x.aPos,
+                    ArticleTitle: x.a.Title,
+                    Position: pos,
+                    clause: c)))
+                .Where(x => x.clause.Image != null)
+                .ToList();
+            List<(int SectionPosition, int ArticlePosition, string ArticleTitle, int Position, Clause clause)> ClausesWithTable = chapter.Sections
+                .Select((s, sPos) => (s, sPos))
+                .SelectMany(x => x.s.Articles.Select((a, aPos) => (x.sPos, a, aPos)))
+                .SelectMany(x => x.a.Clauses.Select((c, pos) => (
+                    SectionPosition: x.sPos,
+                    ArticlePosition: x.aPos,
+                    ArticleTitle: x.a.Title,
+                    Position: pos,
+                    clause: c)))
+                .Where(x => x.clause.Table != null)
+                .ToList();
+            List<(int SectionPosition, int ArticlePosition, string ArticleTitle, int Position, Clause clause)> ClausesWithLink = chapter.Sections
+                .Select((s, sPos) => (s, sPos))
+                .SelectMany(x => x.s.Articles.Select((a, aPos) => (x.sPos, a, aPos)))
+                .SelectMany(x => x.a.Clauses.Select((c, pos) => (
+                    SectionPosition: x.sPos,
+                    ArticlePosition: x.aPos,
+                    ArticleTitle: x.a.Title,
+                    Position: pos,
+                    clause: c)))
+                .Where(x => !string.IsNullOrEmpty(x.clause.LinkText))
+                .ToList();
+
+            // ── Special Elements of SubClauses ──
+            List<(int SectionPosition, int ArticlePosition, string ArticleTitle, int ClausePosition, string ClauseText, int Position, SubClause sub)> SubClausesWithEndnoteId = chapter.Sections
+                .Select((s, sPos) => (s, sPos))
+                .SelectMany(x => x.s.Articles.Select((a, aPos) => (x.sPos, a, aPos)))
+                .SelectMany(x => x.a.Clauses.Select((c, cPos) => (x.sPos, x.aPos, x.a.Title, c, cPos)))
+                .SelectMany(x => x.c.SubClauses.Select((sub, pos) => (
+                    SectionPosition: x.sPos,
+                    ArticlePosition: x.aPos,
+                    ArticleTitle: x.Item3,
+                    ClausePosition: x.cPos,
+                    ClauseText: x.c.Text,
+                    Position: pos,
+                    sub: sub)))
+                .Where(x => !string.IsNullOrEmpty(x.sub.EndnoteId))
+                .ToList();
+            List<(int SectionPosition, int ArticlePosition, string ArticleTitle, int ClausePosition, string ClauseText, int Position, SubClause sub)> SubClausesWithImage = chapter.Sections
+                .Select((s, sPos) => (s, sPos))
+                .SelectMany(x => x.s.Articles.Select((a, aPos) => (x.sPos, a, aPos)))
+                .SelectMany(x => x.a.Clauses.Select((c, cPos) => (x.sPos, x.aPos, x.a.Title, c, cPos)))
+                .SelectMany(x => x.c.SubClauses.Select((sub, pos) => (
+                    SectionPosition: x.sPos,
+                    ArticlePosition: x.aPos,
+                    ArticleTitle: x.Item3,
+                    ClausePosition: x.cPos,
+                    ClauseText: x.c.Text,
+                    Position: pos,
+                    sub: sub)))
+                .Where(x => x.sub.Image != null)
+                .ToList();
+            List<(int SectionPosition, int ArticlePosition, string ArticleTitle, int ClausePosition, string ClauseText, int Position, SubClause sub)> SubClausesWithTable = chapter.Sections
+                .Select((s, sPos) => (s, sPos))
+                .SelectMany(x => x.s.Articles.Select((a, aPos) => (x.sPos, a, aPos)))
+                .SelectMany(x => x.a.Clauses.Select((c, cPos) => (x.sPos, x.aPos, x.a.Title, c, cPos)))
+                .SelectMany(x => x.c.SubClauses.Select((sub, pos) => (
+                    SectionPosition: x.sPos,
+                    ArticlePosition: x.aPos,
+                    ArticleTitle: x.Item3,
+                    ClausePosition: x.cPos,
+                    ClauseText: x.c.Text,
+                    Position: pos,
+                    sub: sub)))
+                .Where(x => x.sub.Table != null)
+                .ToList();
+
+            // Старое количество элементов в каждой категории
+
+            var oldArticleCounts = chapter.Sections
+                .Select((s, sPos) => (sPos, count: s.Articles.Count))
+                .ToDictionary(x => x.sPos, x => x.count);
+
+            var oldClauseCounts = chapter.Sections
+                .Select((s, sPos) => (s, sPos))
+                .SelectMany(x => x.s.Articles.Select((a, aPos) => (x.sPos, aPos, count: a.Clauses.Count)))
+                .ToDictionary(x => (x.sPos, x.aPos), x => x.count);
+
+            var oldSubClauseCounts = chapter.Sections
+                .Select((s, sPos) => (s, sPos))
+                .SelectMany(x => x.s.Articles.Select((a, aPos) => (x.sPos, a, aPos)))
+                .SelectMany(x => x.a.Clauses.Select((c, cPos) => (x.sPos, x.aPos, cPos, count: c.SubClauses.Count)))
+                .ToDictionary(x => (x.sPos, x.aPos, x.cPos), x => x.count);
+
+
 
             chapter.Sections.Clear();
-
+            // Chapter переменные
+            bool changeAsked = false;
+            MessageBoxResult changeResult = MessageBoxResult.No;
             // Section переменные
             int IdcounterofSections = 0;
             var SectionsResult = MessageBoxResult.No;
@@ -532,6 +681,7 @@ namespace LawEditor.Models.TreeClasses
             int IdofChangedSectionElement = 0;
             int PositionOfChangedSectionElement = 0;
             Models.ChangableData.Section currentSection = null;
+
 
             // Article переменные
             List<decimal> idsOfArticles = new List<decimal>();
@@ -545,6 +695,8 @@ namespace LawEditor.Models.TreeClasses
             int positionOfChangedArticleElement = 0;
             Article currentArticle = null;
 
+            
+
             // Clause переменные
             List<int> idsOfClauses = new List<int>();
             List<int> idsOfClausesSnapshot = new List<int>();
@@ -555,6 +707,8 @@ namespace LawEditor.Models.TreeClasses
             int idOfChangedClauseElement = 0;
             int positionOfChangedClauseElement = 0;
             Clause currentClause = null;
+
+           
 
             // SubClause переменные
             List<int> idsOfSubClauses = new List<int>();
@@ -567,7 +721,8 @@ namespace LawEditor.Models.TreeClasses
             int positionOfChangedSubClauseElement = 0;
             SubClause currentSubClause = null;
 
-            // ── Применяем SubClause изменения ──
+           
+
             void ApplySubClauseChanges()
             {
                 if (subClausesFinalResult != MessageBoxResult.Yes || subClausesTargetClause == null)
@@ -580,8 +735,7 @@ namespace LawEditor.Models.TreeClasses
                 else
                 {
                     subClausesTargetClause.AddPhantomSubClause("", idsOfSubClausesSnapshot[positionOfChangedSubClauseElement]);
-                    subClausesTargetClause.DeleteSubClause(
-                        idsOfSubClausesSnapshot[positionOfChangedSubClauseElement]);
+                    subClausesTargetClause.DeleteSubClause(idsOfSubClausesSnapshot[positionOfChangedSubClauseElement]);
                 }
 
                 subClausesFinalResult = MessageBoxResult.No;
@@ -589,7 +743,6 @@ namespace LawEditor.Models.TreeClasses
                 CanRefresh = true;
             }
 
-            // ── Применяем Clause изменения ──
             void ApplyClauseChanges()
             {
                 ApplySubClauseChanges();
@@ -604,8 +757,7 @@ namespace LawEditor.Models.TreeClasses
                 else
                 {
                     clausesTargetArticle.AddPhantomClause("", idsOfClausesSnapshot[positionOfChangedClauseElement]);
-                    clausesTargetArticle.DeleteClause(
-                        idsOfClausesSnapshot[positionOfChangedClauseElement]);
+                    clausesTargetArticle.DeleteClause(idsOfClausesSnapshot[positionOfChangedClauseElement]);
                 }
 
                 clausesFinalResult = MessageBoxResult.No;
@@ -613,7 +765,6 @@ namespace LawEditor.Models.TreeClasses
                 CanRefresh = true;
             }
 
-            // ── Применяем Article изменения ──
             void ApplyArticleChanges()
             {
                 ApplyClauseChanges();
@@ -621,16 +772,9 @@ namespace LawEditor.Models.TreeClasses
                 if (articlesFinalResult != MessageBoxResult.Yes || articlesTargetSection == null)
                     return;
 
-                // ── Проверяем следующий после изменённого element ──
                 int nextPos = positionOfChangedArticleElement + 1;
 
-                bool nextIsFractional =
-                    nextPos < articlesTargetSection.Articles.Count &&
-                    articlesTargetSection.Articles[nextPos].Id !=
-                    Math.Floor(articlesTargetSection.Articles[nextPos].Id);
-
-                if (!nextIsFractional)
-                    articlesFinalResult = MessageBoxResult.No;
+               
 
                 if (articlesFinalResult != MessageBoxResult.Yes)
                     return;
@@ -661,7 +805,6 @@ namespace LawEditor.Models.TreeClasses
                 CanRefresh = true;
             }
 
-            // ── Сброс SubClause счётчиков ──
             void ResetSubClauseCounters(int secId, decimal artId, int clauseNumber)
             {
                 if (oldSubClauseIds.TryGetValue(secId, out var artDict) &&
@@ -676,9 +819,10 @@ namespace LawEditor.Models.TreeClasses
                 idOfChangedSubClauseElement = 0;
                 positionOfChangedSubClauseElement = 0;
                 currentSubClause = null;
+
+               
             }
 
-            // ── Сброс Clause счётчиков ──
             void ResetClauseCounters(int secId, decimal artId)
             {
                 if (oldClauseIds.TryGetValue(secId, out var artDict) &&
@@ -693,9 +837,10 @@ namespace LawEditor.Models.TreeClasses
                 positionOfChangedClauseElement = 0;
                 currentClause = null;
                 currentSubClause = null;
+
+               
             }
 
-            // ── Сброс Article счётчиков ──
             void ResetArticleCounters(int secId)
             {
                 idsOfArticles = oldArticleIds.TryGetValue(secId, out var oldArts)
@@ -710,6 +855,7 @@ namespace LawEditor.Models.TreeClasses
                 currentArticle = null;
                 currentClause = null;
                 currentSubClause = null;
+
             }
 
             for (int i = 1; i < lines.Length; i++)
@@ -733,11 +879,16 @@ namespace LawEditor.Models.TreeClasses
                                IdesofSections[IdcounterofSections] != secId))
                     {
                         sectionsAsked = true;
-                        SectionsResult = MessageBox.Show(
-                            "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
-                            "Təsdiqləmə",
-                            MessageBoxButton.YesNo,
-                            MessageBoxImage.Question);
+                        if (!changeAsked)
+                        {
+                            changeAsked = true;
+                            changeResult = MessageBox.Show(
+                                "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
+                                "Təsdiqləmə",
+                                MessageBoxButton.YesNo,
+                                MessageBoxImage.Question);
+                        }
+                        SectionsResult = changeResult;
 
                         if (SectionsResult == MessageBoxResult.Yes)
                         {
@@ -745,10 +896,12 @@ namespace LawEditor.Models.TreeClasses
                             PositionOfChangedSectionElement = IdcounterofSections;
                         }
                     }
+               
 
-                    // Используем AddSection
                     currentSection = chapter.AddSection(sectionMatch.Groups[2].Value);
                     currentSection.Id = secId;
+                  
+
                     IdcounterofSections++;
 
                     ResetArticleCounters(secId);
@@ -763,8 +916,11 @@ namespace LawEditor.Models.TreeClasses
                     var rest = Regex.Match(line, @"^\{\}\s+(.*)$").Groups[1].Value;
                     int restoredSecId = IdesofSections[IdcounterofSections];
 
+                   
                     currentSection = chapter.AddSection(rest);
                     currentSection.Id = restoredSecId;
+                    
+
                     sectionsAsked = true;
                     IdcounterofSections++;
 
@@ -795,7 +951,6 @@ namespace LawEditor.Models.TreeClasses
                                 ? idsOfArticles[idCounterOfArticles - 1]
                                 : -1;
 
-                            // ── Проверка корректности дробного ID ──
                             if (artId != Math.Floor(artId))
                             {
                                 decimal expectedBase = Math.Floor(artId);
@@ -831,11 +986,19 @@ namespace LawEditor.Models.TreeClasses
                                 {
                                     articlesAsked = true;
 
-                                    var articlesResult = MessageBox.Show(
-                                        "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
-                                        "Təsdiqləmə",
-                                        MessageBoxButton.YesNo,
-                                        MessageBoxImage.Question);
+                                    var articlesResult = MessageBoxResult.No;
+
+
+                                        if (!changeAsked)
+                                    {
+                                        changeAsked = true;
+                                        changeResult = MessageBox.Show(
+                                            "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
+                                            "Təsdiqləmə",
+                                            MessageBoxButton.YesNo,
+                                            MessageBoxImage.Question);
+                                    }
+                                        articlesResult = changeResult;
 
                                     if (articlesResult == MessageBoxResult.Yes)
                                     {
@@ -852,11 +1015,19 @@ namespace LawEditor.Models.TreeClasses
                             {
                                 articlesAsked = true;
 
-                                var articlesResult = MessageBox.Show(
-                                    "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
-                                    "Təsdiqləmə",
-                                    MessageBoxButton.YesNo,
-                                    MessageBoxImage.Question);
+                                var articlesResult = MessageBoxResult.No;
+
+
+                                   if (!changeAsked)
+                                {
+                                    changeAsked = true;
+                                    changeResult = MessageBox.Show(
+                                        "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
+                                        "Təsdiqləmə",
+                                        MessageBoxButton.YesNo,
+                                        MessageBoxImage.Question);
+                                }
+                                articlesResult = changeResult;
 
                                 if (articlesResult == MessageBoxResult.Yes)
                                 {
@@ -876,8 +1047,20 @@ namespace LawEditor.Models.TreeClasses
                     skipArticleIdCheck:;
                     }
 
-                    currentArticle = new Article { Id = artId, Title = articleMatch.Groups[2].Value };
+                    // ── Реставрация Article ──
+                    string articleTitle = articleMatch.Groups[2].Value;
+                    
+
+                    currentArticle = new Article
+                    {
+                        Id = artId,
+                        Title = articleTitle,
+                        
+                    };
                     currentSection.Articles.Add(currentArticle);
+
+                    
+
                     idCounterOfArticles++;
 
                     ResetClauseCounters(currentSection.Id, artId);
@@ -894,8 +1077,18 @@ namespace LawEditor.Models.TreeClasses
                     var rest = Regex.Match(line, @"^\[\]\s+(.*)$").Groups[1].Value;
                     decimal restoredArtId = idsOfArticles[idCounterOfArticles];
 
-                    currentArticle = new Article { Id = restoredArtId, Title = rest };
+                    
+
+                    currentArticle = new Article
+                    {
+                        Id = restoredArtId,
+                        Title = rest,
+                        
+                    };
                     currentSection.Articles.Add(currentArticle);
+
+                    
+
                     articlesAsked = true;
                     idCounterOfArticles++;
 
@@ -917,11 +1110,19 @@ namespace LawEditor.Models.TreeClasses
                            idsOfClauses[idCounterOfClauses] != newClauseNumber))
                     {
                         clausesAsked = true;
-                        var clausesResult = MessageBox.Show(
-                            "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
-                            "Təsdiqləmə",
-                            MessageBoxButton.YesNo,
-                            MessageBoxImage.Question);
+                        var clausesResult = MessageBoxResult.No;
+
+
+                           if (!changeAsked)
+                        {
+                            changeAsked = true;
+                            changeResult = MessageBox.Show(
+                                "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
+                                "Təsdiqləmə",
+                                MessageBoxButton.YesNo,
+                                MessageBoxImage.Question);
+                        }
+                        clausesResult = changeResult;
 
                         if (clausesResult == MessageBoxResult.Yes)
                         {
@@ -933,8 +1134,14 @@ namespace LawEditor.Models.TreeClasses
                         }
                     }
 
-                    currentClause = currentArticle.AddClause(clauseMatch.Groups[2].Value);
+                    // ── Реставрация Clause ──
+                    string clauseText = clauseMatch.Groups[2].Value;
+                   
+
+                    currentClause = currentArticle.AddClause(clauseText);
                     currentClause.Number = newClauseNumber;
+                    
+
                     currentSubClause = null;
                     idCounterOfClauses++;
 
@@ -952,8 +1159,11 @@ namespace LawEditor.Models.TreeClasses
                         var rest = Regex.Match(line, @"^\.\s+(.*)$").Groups[1].Value;
                         int restoredClauseNum = idsOfClauses[idCounterOfClauses];
 
+                        
+
                         currentClause = currentArticle.AddClause(rest);
                         currentClause.Number = restoredClauseNum;
+                      
                         clausesAsked = true;
                         currentSubClause = null;
                         idCounterOfClauses++;
@@ -975,11 +1185,20 @@ namespace LawEditor.Models.TreeClasses
                           idsOfSubClauses[idCounterOfSubClauses] != newSubNumber))
                     {
                         subClausesAsked = true;
-                        var subClausesResult = MessageBox.Show(
-                            "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
-                            "Təsdiqləmə",
-                            MessageBoxButton.YesNo,
-                            MessageBoxImage.Question);
+                        var subClausesResult = MessageBoxResult.No;
+
+
+
+                           if (!changeAsked)
+                        {
+                            changeAsked = true;
+                            changeResult = MessageBox.Show(
+                                "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
+                                "Təsdiqləmə",
+                                MessageBoxButton.YesNo,
+                                MessageBoxImage.Question);
+                        }
+                        subClausesResult = changeResult;
 
                         if (subClausesResult == MessageBoxResult.Yes)
                         {
@@ -991,8 +1210,13 @@ namespace LawEditor.Models.TreeClasses
                         }
                     }
 
-                    currentSubClause = currentClause.AddSubClause(subMatch.Groups[2].Value);
+                    // ── Реставрация SubClause ──
+                    string subText = subMatch.Groups[2].Value;
+                   
+
+                    currentSubClause = currentClause.AddSubClause(subText);
                     currentSubClause.Number = newSubNumber;
+                   
                     idCounterOfSubClauses++;
                     continue;
                 }
@@ -1023,10 +1247,219 @@ namespace LawEditor.Models.TreeClasses
                     currentSection.Title += "\n" + line;
             }
 
-            // Применяем Article изменения для последней Section (включая Clause и SubClause)
             ApplyArticleChanges();
 
-            // Обработка изменения Section ID
+            // ── Реставрация после парсинга ──
+
+            // Section
+            bool sectionCountIncreased = chapter.Sections.Count > IdesofSections.Count;
+            foreach (var entry in SectionsWithImage)
+            {
+                var newSection = chapter.Sections.FirstOrDefault(s => s.Title.ToUpper() == entry.section.Title);
+                if (newSection == null && !sectionCountIncreased)
+                    newSection = chapter.Sections.ElementAtOrDefault(entry.Position);
+                if (newSection != null)
+                    newSection.Image = entry.section.Image;
+            }
+            foreach (var entry in SectionsWithTable)
+            {
+                var newSection = chapter.Sections.FirstOrDefault(s => s.Title.ToUpper() == entry.section.Title);
+                if (newSection == null && !sectionCountIncreased)
+                    newSection = chapter.Sections.ElementAtOrDefault(entry.Position);
+                if (newSection != null)
+                    newSection.Table = entry.section.Table;
+            }
+
+            // Article
+            foreach (var entry in ArticlesWithEndnoteId)
+            {
+                var ownerSection = chapter.Sections.ElementAtOrDefault(entry.SectionPosition);
+                if (ownerSection == null) continue;
+                bool articleCountIncreased = ownerSection.Articles.Count >
+                    (oldArticleCounts.TryGetValue(entry.SectionPosition, out var oldArtCount) ? oldArtCount : 0);
+                var newArticle = ownerSection.Articles.FirstOrDefault(a => a.Title == entry.article.Title);
+                if (newArticle == null && !articleCountIncreased)
+                    newArticle = ownerSection.Articles.ElementAtOrDefault(entry.Position);
+                if (newArticle != null)
+                    newArticle.EndnoteId = entry.article.EndnoteId;
+            }
+            foreach (var entry in ArticlesWithImage)
+            {
+                var ownerSection = chapter.Sections.ElementAtOrDefault(entry.SectionPosition);
+                if (ownerSection == null) continue;
+                bool articleCountIncreased = ownerSection.Articles.Count >
+                    (oldArticleCounts.TryGetValue(entry.SectionPosition, out var oldArtCount) ? oldArtCount : 0);
+                var newArticle = ownerSection.Articles.FirstOrDefault(a => a.Title == entry.article.Title);
+                if (newArticle == null && !articleCountIncreased)
+                    newArticle = ownerSection.Articles.ElementAtOrDefault(entry.Position);
+                if (newArticle != null)
+                    newArticle.Image = entry.article.Image;
+            }
+            foreach (var entry in ArticlesWithTable)
+            {
+                var ownerSection = chapter.Sections.ElementAtOrDefault(entry.SectionPosition);
+                if (ownerSection == null) continue;
+                bool articleCountIncreased = ownerSection.Articles.Count >
+                    (oldArticleCounts.TryGetValue(entry.SectionPosition, out var oldArtCount) ? oldArtCount : 0);
+                var newArticle = ownerSection.Articles.FirstOrDefault(a => a.Title == entry.article.Title);
+                if (newArticle == null && !articleCountIncreased)
+                    newArticle = ownerSection.Articles.ElementAtOrDefault(entry.Position);
+                if (newArticle != null)
+                    newArticle.Table = entry.article.Table;
+            }
+
+            // Clause
+            foreach (var entry in ClausesWithEndnoteId)
+            {
+                var ownerSection = chapter.Sections.ElementAtOrDefault(entry.SectionPosition);
+                if (ownerSection == null) continue;
+                bool articleCountIncreased = ownerSection.Articles.Count >
+                    (oldArticleCounts.TryGetValue(entry.SectionPosition, out var oldArtCount) ? oldArtCount : 0);
+                var ownerArticle = ownerSection.Articles.FirstOrDefault(a => a.Title == entry.ArticleTitle);
+                if (ownerArticle == null && !articleCountIncreased)
+                    ownerArticle = ownerSection.Articles.ElementAtOrDefault(entry.ArticlePosition);
+                if (ownerArticle == null) continue;
+                bool clauseCountIncreased = ownerArticle.Clauses.Count >
+                    (oldClauseCounts.TryGetValue((entry.SectionPosition, entry.ArticlePosition), out var oldClCount) ? oldClCount : 0);
+                var newClause = ownerArticle.Clauses.FirstOrDefault(c => c.Text == entry.clause.Text);
+                if (newClause == null && !clauseCountIncreased)
+                    newClause = ownerArticle.Clauses.ElementAtOrDefault(entry.Position);
+                if (newClause != null)
+                    newClause.EndnoteId = entry.clause.EndnoteId;
+            }
+            foreach (var entry in ClausesWithImage)
+            {
+                var ownerSection = chapter.Sections.ElementAtOrDefault(entry.SectionPosition);
+                if (ownerSection == null) continue;
+                bool articleCountIncreased = ownerSection.Articles.Count >
+                    (oldArticleCounts.TryGetValue(entry.SectionPosition, out var oldArtCount) ? oldArtCount : 0);
+                var ownerArticle = ownerSection.Articles.FirstOrDefault(a => a.Title == entry.ArticleTitle);
+                if (ownerArticle == null && !articleCountIncreased)
+                    ownerArticle = ownerSection.Articles.ElementAtOrDefault(entry.ArticlePosition);
+                if (ownerArticle == null) continue;
+                bool clauseCountIncreased = ownerArticle.Clauses.Count >
+                    (oldClauseCounts.TryGetValue((entry.SectionPosition, entry.ArticlePosition), out var oldClCount) ? oldClCount : 0);
+                var newClause = ownerArticle.Clauses.FirstOrDefault(c => c.Text == entry.clause.Text);
+                if (newClause == null && !clauseCountIncreased)
+                    newClause = ownerArticle.Clauses.ElementAtOrDefault(entry.Position);
+                if (newClause != null)
+                    newClause.Image = entry.clause.Image;
+            }
+            foreach (var entry in ClausesWithTable)
+            {
+                var ownerSection = chapter.Sections.ElementAtOrDefault(entry.SectionPosition);
+                if (ownerSection == null) continue;
+                bool articleCountIncreased = ownerSection.Articles.Count >
+                    (oldArticleCounts.TryGetValue(entry.SectionPosition, out var oldArtCount) ? oldArtCount : 0);
+                var ownerArticle = ownerSection.Articles.FirstOrDefault(a => a.Title == entry.ArticleTitle);
+                if (ownerArticle == null && !articleCountIncreased)
+                    ownerArticle = ownerSection.Articles.ElementAtOrDefault(entry.ArticlePosition);
+                if (ownerArticle == null) continue;
+                bool clauseCountIncreased = ownerArticle.Clauses.Count >
+                    (oldClauseCounts.TryGetValue((entry.SectionPosition, entry.ArticlePosition), out var oldClCount) ? oldClCount : 0);
+                var newClause = ownerArticle.Clauses.FirstOrDefault(c => c.Text == entry.clause.Text);
+                if (newClause == null && !clauseCountIncreased)
+                    newClause = ownerArticle.Clauses.ElementAtOrDefault(entry.Position);
+                if (newClause != null)
+                    newClause.Table = entry.clause.Table;
+            }
+            foreach (var entry in ClausesWithLink)
+            {
+                var ownerSection = chapter.Sections.ElementAtOrDefault(entry.SectionPosition);
+                if (ownerSection == null) continue;
+                bool articleCountIncreased = ownerSection.Articles.Count >
+                    (oldArticleCounts.TryGetValue(entry.SectionPosition, out var oldArtCount) ? oldArtCount : 0);
+                var ownerArticle = ownerSection.Articles.FirstOrDefault(a => a.Title == entry.ArticleTitle);
+                if (ownerArticle == null && !articleCountIncreased)
+                    ownerArticle = ownerSection.Articles.ElementAtOrDefault(entry.ArticlePosition);
+                if (ownerArticle == null) continue;
+                bool clauseCountIncreased = ownerArticle.Clauses.Count >
+                    (oldClauseCounts.TryGetValue((entry.SectionPosition, entry.ArticlePosition), out var oldClCount) ? oldClCount : 0);
+                var newClause = ownerArticle.Clauses.FirstOrDefault(c => c.Text == entry.clause.Text);
+                if (newClause == null && !clauseCountIncreased)
+                    newClause = ownerArticle.Clauses.ElementAtOrDefault(entry.Position);
+                if (newClause != null)
+                {
+                    newClause.LinkText = entry.clause.LinkText;
+                    newClause.Url = entry.clause.Url;
+                }
+            }
+
+            // SubClause
+            foreach (var entry in SubClausesWithEndnoteId)
+            {
+                var ownerSection = chapter.Sections.ElementAtOrDefault(entry.SectionPosition);
+                if (ownerSection == null) continue;
+                bool articleCountIncreased = ownerSection.Articles.Count >
+                    (oldArticleCounts.TryGetValue(entry.SectionPosition, out var oldArtCount) ? oldArtCount : 0);
+                var ownerArticle = ownerSection.Articles.FirstOrDefault(a => a.Title == entry.ArticleTitle);
+                if (ownerArticle == null && !articleCountIncreased)
+                    ownerArticle = ownerSection.Articles.ElementAtOrDefault(entry.ArticlePosition);
+                if (ownerArticle == null) continue;
+                bool clauseCountIncreased = ownerArticle.Clauses.Count >
+                    (oldClauseCounts.TryGetValue((entry.SectionPosition, entry.ArticlePosition), out var oldClCount) ? oldClCount : 0);
+                var ownerClause = ownerArticle.Clauses.FirstOrDefault(c => c.Text == entry.ClauseText);
+                if (ownerClause == null && !clauseCountIncreased)
+                    ownerClause = ownerArticle.Clauses.ElementAtOrDefault(entry.ClausePosition);
+                if (ownerClause == null) continue;
+                bool subCountIncreased = ownerClause.SubClauses.Count >
+                    (oldSubClauseCounts.TryGetValue((entry.SectionPosition, entry.ArticlePosition, entry.ClausePosition), out var oldSubCount) ? oldSubCount : 0);
+                var newSub = ownerClause.SubClauses.FirstOrDefault(s => s.Text == entry.sub.Text);
+                if (newSub == null && !subCountIncreased)
+                    newSub = ownerClause.SubClauses.ElementAtOrDefault(entry.Position);
+                if (newSub != null)
+                    newSub.EndnoteId = entry.sub.EndnoteId;
+            }
+            foreach (var entry in SubClausesWithImage)
+            {
+                var ownerSection = chapter.Sections.ElementAtOrDefault(entry.SectionPosition);
+                if (ownerSection == null) continue;
+                bool articleCountIncreased = ownerSection.Articles.Count >
+                    (oldArticleCounts.TryGetValue(entry.SectionPosition, out var oldArtCount) ? oldArtCount : 0);
+                var ownerArticle = ownerSection.Articles.FirstOrDefault(a => a.Title == entry.ArticleTitle);
+                if (ownerArticle == null && !articleCountIncreased)
+                    ownerArticle = ownerSection.Articles.ElementAtOrDefault(entry.ArticlePosition);
+                if (ownerArticle == null) continue;
+                bool clauseCountIncreased = ownerArticle.Clauses.Count >
+                    (oldClauseCounts.TryGetValue((entry.SectionPosition, entry.ArticlePosition), out var oldClCount) ? oldClCount : 0);
+                var ownerClause = ownerArticle.Clauses.FirstOrDefault(c => c.Text == entry.ClauseText);
+                if (ownerClause == null && !clauseCountIncreased)
+                    ownerClause = ownerArticle.Clauses.ElementAtOrDefault(entry.ClausePosition);
+                if (ownerClause == null) continue;
+                bool subCountIncreased = ownerClause.SubClauses.Count >
+                    (oldSubClauseCounts.TryGetValue((entry.SectionPosition, entry.ArticlePosition, entry.ClausePosition), out var oldSubCount) ? oldSubCount : 0);
+                var newSub = ownerClause.SubClauses.FirstOrDefault(s => s.Text == entry.sub.Text);
+                if (newSub == null && !subCountIncreased)
+                    newSub = ownerClause.SubClauses.ElementAtOrDefault(entry.Position);
+                if (newSub != null)
+                    newSub.Image = entry.sub.Image;
+            }
+            foreach (var entry in SubClausesWithTable)
+            {
+                var ownerSection = chapter.Sections.ElementAtOrDefault(entry.SectionPosition);
+                if (ownerSection == null) continue;
+                bool articleCountIncreased = ownerSection.Articles.Count >
+                    (oldArticleCounts.TryGetValue(entry.SectionPosition, out var oldArtCount) ? oldArtCount : 0);
+                var ownerArticle = ownerSection.Articles.FirstOrDefault(a => a.Title == entry.ArticleTitle);
+                if (ownerArticle == null && !articleCountIncreased)
+                    ownerArticle = ownerSection.Articles.ElementAtOrDefault(entry.ArticlePosition);
+                if (ownerArticle == null) continue;
+                bool clauseCountIncreased = ownerArticle.Clauses.Count >
+                    (oldClauseCounts.TryGetValue((entry.SectionPosition, entry.ArticlePosition), out var oldClCount) ? oldClCount : 0);
+                var ownerClause = ownerArticle.Clauses.FirstOrDefault(c => c.Text == entry.ClauseText);
+                if (ownerClause == null && !clauseCountIncreased)
+                    ownerClause = ownerArticle.Clauses.ElementAtOrDefault(entry.ClausePosition);
+                if (ownerClause == null) continue;
+                bool subCountIncreased = ownerClause.SubClauses.Count >
+                    (oldSubClauseCounts.TryGetValue((entry.SectionPosition, entry.ArticlePosition, entry.ClausePosition), out var oldSubCount) ? oldSubCount : 0);
+                var newSub = ownerClause.SubClauses.FirstOrDefault(s => s.Text == entry.sub.Text);
+                if (newSub == null && !subCountIncreased)
+                    newSub = ownerClause.SubClauses.ElementAtOrDefault(entry.Position);
+                if (newSub != null)
+                    newSub.Table = entry.sub.Table;
+            }
+
+            // ── Final Section ID Update ──
             if (SectionsResult == MessageBoxResult.Yes)
             {
                 var currentList = chapter.Sections.ToList();
@@ -1074,17 +1507,126 @@ namespace LawEditor.Models.TreeClasses
             List<decimal> IdesofArticles = section.Articles.Select(a => a.Id).ToList();
 
             var oldClauseIds = section.Articles
-                .ToDictionary(a => a.Id, a => a.Clauses.Select(c => c.Number).ToList());
+    .GroupBy(a => a.Id)
+    .ToDictionary(
+        g => g.Key,
+        g => g.First().Clauses.Select(c => c.Number).ToList());
 
             var oldSubClauseIds = section.Articles
+                .GroupBy(a => a.Id)
                 .ToDictionary(
-                    a => a.Id,
-                    a => a.Clauses.ToDictionary(
-                        c => c.Number,
-                        c => c.SubClauses.Select(s => s.Number).ToList())
-                );
+                    g => g.Key,
+                    g => g.First().Clauses
+                        .GroupBy(c => c.Number)
+                        .ToDictionary(
+                            cg => cg.Key,
+                            cg => cg.First().SubClauses.Select(s => s.Number).ToList()));
+
+            // ── Special Elements of Articles ──
+            List<(int Position, Article article)> ArticlesWithEndnoteId = section.Articles
+                .Select((a, pos) => (Position: pos, article: a))
+                .Where(x => !string.IsNullOrEmpty(x.article.EndnoteId))
+                .ToList();
+            List<(int Position, Article article)> ArticlesWithImage = section.Articles
+                .Select((a, pos) => (Position: pos, article: a))
+                .Where(x => x.article.Image != null)
+                .ToList();
+            List<(int Position, Article article)> ArticlesWithTable = section.Articles
+                .Select((a, pos) => (Position: pos, article: a))
+                .Where(x => x.article.Table != null)
+                .ToList();
+
+            // ── Special Elements of Clauses ──
+            List<(int ArticlePosition, string ArticleTitle, int Position, Clause clause)> ClausesWithEndnoteId = section.Articles
+                .Select((a, aPos) => (a, aPos))
+                .SelectMany(x => x.a.Clauses.Select((c, pos) => (
+                    ArticlePosition: x.aPos,
+                    ArticleTitle: x.a.Title,
+                    Position: pos,
+                    clause: c)))
+                .Where(x => !string.IsNullOrEmpty(x.clause.EndnoteId))
+                .ToList();
+            List<(int ArticlePosition, string ArticleTitle, int Position, Clause clause)> ClausesWithImage = section.Articles
+                .Select((a, aPos) => (a, aPos))
+                .SelectMany(x => x.a.Clauses.Select((c, pos) => (
+                    ArticlePosition: x.aPos,
+                    ArticleTitle: x.a.Title,
+                    Position: pos,
+                    clause: c)))
+                .Where(x => x.clause.Image != null)
+                .ToList();
+            List<(int ArticlePosition, string ArticleTitle, int Position, Clause clause)> ClausesWithTable = section.Articles
+                .Select((a, aPos) => (a, aPos))
+                .SelectMany(x => x.a.Clauses.Select((c, pos) => (
+                    ArticlePosition: x.aPos,
+                    ArticleTitle: x.a.Title,
+                    Position: pos,
+                    clause: c)))
+                .Where(x => x.clause.Table != null)
+                .ToList();
+            List<(int ArticlePosition, string ArticleTitle, int Position, Clause clause)> ClausesWithLink = section.Articles
+                .Select((a, aPos) => (a, aPos))
+                .SelectMany(x => x.a.Clauses.Select((c, pos) => (
+                    ArticlePosition: x.aPos,
+                    ArticleTitle: x.a.Title,
+                    Position: pos,
+                    clause: c)))
+                .Where(x => !string.IsNullOrEmpty(x.clause.LinkText))
+                .ToList();
+
+            // ── Special Elements of SubClauses ──
+            List<(int ArticlePosition, string ArticleTitle, int ClausePosition, string ClauseText, int Position, SubClause sub)> SubClausesWithEndnoteId = section.Articles
+                .Select((a, aPos) => (a, aPos))
+                .SelectMany(x => x.a.Clauses.Select((c, cPos) => (x.aPos, x.a.Title, c, cPos)))
+                .SelectMany(x => x.c.SubClauses.Select((sub, pos) => (
+                    ArticlePosition: x.aPos,
+                    ArticleTitle: x.Item2,
+                    ClausePosition: x.cPos,
+                    ClauseText: x.c.Text,
+                    Position: pos,
+                    sub: sub)))
+                .Where(x => !string.IsNullOrEmpty(x.sub.EndnoteId))
+                .ToList();
+            List<(int ArticlePosition, string ArticleTitle, int ClausePosition, string ClauseText, int Position, SubClause sub)> SubClausesWithImage = section.Articles
+                .Select((a, aPos) => (a, aPos))
+                .SelectMany(x => x.a.Clauses.Select((c, cPos) => (x.aPos, x.a.Title, c, cPos)))
+                .SelectMany(x => x.c.SubClauses.Select((sub, pos) => (
+                    ArticlePosition: x.aPos,
+                    ArticleTitle: x.Item2,
+                    ClausePosition: x.cPos,
+                    ClauseText: x.c.Text,
+                    Position: pos,
+                    sub: sub)))
+                .Where(x => x.sub.Image != null)
+                .ToList();
+            List<(int ArticlePosition, string ArticleTitle, int ClausePosition, string ClauseText, int Position, SubClause sub)> SubClausesWithTable = section.Articles
+                .Select((a, aPos) => (a, aPos))
+                .SelectMany(x => x.a.Clauses.Select((c, cPos) => (x.aPos, x.a.Title, c, cPos)))
+                .SelectMany(x => x.c.SubClauses.Select((sub, pos) => (
+                    ArticlePosition: x.aPos,
+                    ArticleTitle: x.Item2,
+                    ClausePosition: x.cPos,
+                    ClauseText: x.c.Text,
+                    Position: pos,
+                    sub: sub)))
+                .Where(x => x.sub.Table != null)
+                .ToList();
+
+            // Шетчики старых элементов
+
+            int oldArticleCount = section.Articles.Count;
+            var oldClauseCounts = section.Articles
+                .Select((a, aPos) => (aPos, count: a.Clauses.Count))
+                .ToDictionary(x => x.aPos, x => x.count);
+            var oldSubClauseCounts = section.Articles
+                .Select((a, aPos) => (a, aPos))
+                .SelectMany(x => x.a.Clauses.Select((c, cPos) => (x.aPos, cPos, count: c.SubClauses.Count)))
+                .ToDictionary(x => (x.aPos, x.cPos), x => x.count);
 
             section.Articles.Clear();
+            // Section переменные
+            bool changeAsked = false;
+            MessageBoxResult changeResult = MessageBoxResult.No;
 
             // Article переменные
             int IdcounterofArticles = 0;
@@ -1094,6 +1636,8 @@ namespace LawEditor.Models.TreeClasses
             decimal OldIdofChangedArticleElement = 0;
             int PositionOfChangedArticleElement = 0;
             Article currentArticle = null;
+
+           
 
             // Clause переменные
             List<int> idsOfClauses = new List<int>();
@@ -1106,6 +1650,7 @@ namespace LawEditor.Models.TreeClasses
             int positionOfChangedClauseElement = 0;
             Clause currentClause = null;
 
+           
             // SubClause переменные
             List<int> idsOfSubClauses = new List<int>();
             List<int> idsOfSubClausesSnapshot = new List<int>();
@@ -1116,6 +1661,8 @@ namespace LawEditor.Models.TreeClasses
             int idOfChangedSubClauseElement = 0;
             int positionOfChangedSubClauseElement = 0;
             SubClause currentSubClause = null;
+
+           
 
             void ApplySubClauseChanges()
             {
@@ -1172,6 +1719,8 @@ namespace LawEditor.Models.TreeClasses
                 idOfChangedSubClauseElement = 0;
                 positionOfChangedSubClauseElement = 0;
                 currentSubClause = null;
+
+               
             }
 
             void ResetClauseCounters(decimal artId)
@@ -1186,6 +1735,8 @@ namespace LawEditor.Models.TreeClasses
                 positionOfChangedClauseElement = 0;
                 currentClause = null;
                 currentSubClause = null;
+
+               
             }
 
             for (int i = 1; i < lines.Length; i++)
@@ -1210,7 +1761,6 @@ namespace LawEditor.Models.TreeClasses
                             ? IdesofArticles[IdcounterofArticles - 1]
                             : -1;
 
-                        // ── Проверка корректности дробного ID ──
                         if (artId != Math.Floor(artId))
                         {
                             decimal expectedBase = Math.Floor(artId);
@@ -1233,18 +1783,24 @@ namespace LawEditor.Models.TreeClasses
                             }
                         }
 
-                        // ── Проверка изменения ID ──
                         if (IdcounterofArticles < IdesofArticles.Count)
                         {
                             decimal oldArtId = IdesofArticles[IdcounterofArticles];
                             if (oldArtId != artId)
                             {
                                 articlesAsked = true;
-                                ArticlesResult = MessageBox.Show(
-                                    "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
-                                    "Təsdiqləmə",
-                                    MessageBoxButton.YesNo,
-                                    MessageBoxImage.Question);
+
+                                if (!changeAsked)
+                                {
+                                    changeAsked = true;
+                                    changeResult = MessageBox.Show(
+                                        "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
+                                        "Təsdiqləmə",
+                                        MessageBoxButton.YesNo,
+                                        MessageBoxImage.Question);
+                                }
+
+                                ArticlesResult = changeResult;  // используешь уже полученный ответ
 
                                 if (ArticlesResult == MessageBoxResult.Yes)
                                 {
@@ -1257,11 +1813,17 @@ namespace LawEditor.Models.TreeClasses
                         else
                         {
                             articlesAsked = true;
-                            ArticlesResult = MessageBox.Show(
-                                "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
-                                "Təsdiqləmə",
-                                MessageBoxButton.YesNo,
-                                MessageBoxImage.Question);
+
+                            if (!changeAsked)
+                            {
+                                changeAsked = true;
+                                changeResult = MessageBox.Show(
+                                    "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
+                                    "Təsdiqləmə",
+                                    MessageBoxButton.YesNo,
+                                    MessageBoxImage.Question);
+                            }
+                            ArticlesResult = changeResult;
 
                             if (ArticlesResult == MessageBoxResult.Yes)
                             {
@@ -1275,8 +1837,18 @@ namespace LawEditor.Models.TreeClasses
                     }
                 skipArticleIdCheck:;
 
-                    currentArticle = new Article { Id = artId, Title = articleMatch.Groups[2].Value };
+                    
+
+                    currentArticle = new Article
+                    {
+                        Id = artId,
+                        Title = articleMatch.Groups[2].Value,
+                        
+                    };
                     section.Articles.Add(currentArticle);
+
+                   
+
                     IdcounterofArticles++;
 
                     ResetClauseCounters(artId);
@@ -1290,8 +1862,18 @@ namespace LawEditor.Models.TreeClasses
 
                     var rest = Regex.Match(line, @"^\[\]\s+(.*)$").Groups[1].Value;
                     decimal restoredId = IdesofArticles[IdcounterofArticles];
-                    currentArticle = new Article { Id = restoredId, Title = rest };
+
+                   
+
+                    currentArticle = new Article
+                    {
+                        Id = restoredId,
+                        Title = rest,
+                        
+                    };
                     section.Articles.Add(currentArticle);
+
+                    
                     articlesAsked = true;
                     IdcounterofArticles++;
 
@@ -1313,11 +1895,20 @@ namespace LawEditor.Models.TreeClasses
                          idsOfClauses[idCounterOfClauses] != newClauseNumber))
                     {
                         clausesAsked = true;
-                        var clausesResult = MessageBox.Show(
-                            "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
-                            "Təsdiqləmə",
-                            MessageBoxButton.YesNo,
-                            MessageBoxImage.Question);
+                        var clausesResult = MessageBoxResult.No;
+
+
+                        if (!changeAsked)
+                        {
+                            changeAsked = true;
+                            changeResult = MessageBox.Show(
+                                "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
+                                "Təsdiqləmə",
+                                MessageBoxButton.YesNo,
+                                MessageBoxImage.Question);
+                        }
+
+                        clausesResult = changeResult; 
 
                         if (clausesResult == MessageBoxResult.Yes)
                         {
@@ -1329,8 +1920,12 @@ namespace LawEditor.Models.TreeClasses
                         }
                     }
 
+                    
+
                     currentClause = currentArticle.AddClause(clauseMatch.Groups[2].Value);
                     currentClause.Number = newClauseNumber;
+                  
+
                     idCounterOfClauses++;
 
                     ResetSubClauseCounters(currentArticle.Id, newClauseNumber);
@@ -1347,8 +1942,11 @@ namespace LawEditor.Models.TreeClasses
                         var rest = Regex.Match(line, @"^\.\s+(.*)$").Groups[1].Value;
                         int restoredClauseNum = idsOfClauses[idCounterOfClauses];
 
+                        
+
                         currentClause = currentArticle.AddClause(rest);
                         currentClause.Number = restoredClauseNum;
+                        
                         clausesAsked = true;
                         idCounterOfClauses++;
 
@@ -1369,11 +1967,22 @@ namespace LawEditor.Models.TreeClasses
                          idsOfSubClauses[idCounterOfSubClauses] != newSubNumber))
                     {
                         subClausesAsked = true;
-                        var subClausesResult = MessageBox.Show(
-                            "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
-                            "Təsdiqləmə",
-                            MessageBoxButton.YesNo,
-                            MessageBoxImage.Question);
+
+                        var subClausesResult = MessageBoxResult.No;
+
+
+
+                           if (!changeAsked)
+                        {
+                            changeAsked = true;
+                            changeResult = MessageBox.Show(
+                                "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
+                                "Təsdiqləmə",
+                                MessageBoxButton.YesNo,
+                                MessageBoxImage.Question);
+                        }
+
+                        subClausesResult = changeResult;
 
                         if (subClausesResult == MessageBoxResult.Yes)
                         {
@@ -1385,8 +1994,11 @@ namespace LawEditor.Models.TreeClasses
                         }
                     }
 
+                   
                     currentSubClause = currentClause.AddSubClause(subMatch.Groups[2].Value);
                     currentSubClause.Number = newSubNumber;
+                  
+
                     idCounterOfSubClauses++;
                     continue;
                 }
@@ -1417,19 +2029,159 @@ namespace LawEditor.Models.TreeClasses
 
             // Применяем Clause изменения для последней Article
             ApplyClauseChanges();
+            // Restore Special Elements 
 
-            // ── Проверяем следующий после изменённого элемент ──
-            if (ArticlesResult == MessageBoxResult.Yes)
+            // Article
+            bool articleCountIncreased = section.Articles.Count > oldArticleCount;
+            foreach (var entry in ArticlesWithEndnoteId)
             {
-                int nextPos = PositionOfChangedArticleElement + 1;
-                bool nextIsFractional = nextPos < section.Articles.Count &&
-                                        section.Articles[nextPos].Id != Math.Floor(section.Articles[nextPos].Id);
-
-                if (!nextIsFractional)
-                    ArticlesResult = MessageBoxResult.No;
+                var newArticle = section.Articles.FirstOrDefault(a => a.Title == entry.article.Title);
+                if (newArticle == null && !articleCountIncreased)
+                    newArticle = section.Articles.ElementAtOrDefault(entry.Position);
+                if (newArticle != null)
+                    newArticle.EndnoteId = entry.article.EndnoteId;
+            }
+            foreach (var entry in ArticlesWithImage)
+            {
+                var newArticle = section.Articles.FirstOrDefault(a => a.Title == entry.article.Title);
+                if (newArticle == null && !articleCountIncreased)
+                    newArticle = section.Articles.ElementAtOrDefault(entry.Position);
+                if (newArticle != null)
+                    newArticle.Image = entry.article.Image;
+            }
+            foreach (var entry in ArticlesWithTable)
+            {
+                var newArticle = section.Articles.FirstOrDefault(a => a.Title == entry.article.Title);
+                if (newArticle == null && !articleCountIncreased)
+                    newArticle = section.Articles.ElementAtOrDefault(entry.Position);
+                if (newArticle != null)
+                    newArticle.Table = entry.article.Table;
             }
 
-            // Обработка изменения Article ID
+            // Clause
+            foreach (var entry in ClausesWithEndnoteId)
+            {
+                var ownerArticle = section.Articles.FirstOrDefault(a => a.Title == entry.ArticleTitle);
+                if (ownerArticle == null && !articleCountIncreased)
+                    ownerArticle = section.Articles.ElementAtOrDefault(entry.ArticlePosition);
+                if (ownerArticle == null) continue;
+                bool clauseCountIncreased = ownerArticle.Clauses.Count >
+                    (oldClauseCounts.TryGetValue(entry.ArticlePosition, out var oldClCount) ? oldClCount : 0);
+                var newClause = ownerArticle.Clauses.FirstOrDefault(c => c.Text == entry.clause.Text);
+                if (newClause == null && !clauseCountIncreased)
+                    newClause = ownerArticle.Clauses.ElementAtOrDefault(entry.Position);
+                if (newClause != null)
+                    newClause.EndnoteId = entry.clause.EndnoteId;
+            }
+            foreach (var entry in ClausesWithImage)
+            {
+                var ownerArticle = section.Articles.FirstOrDefault(a => a.Title == entry.ArticleTitle);
+                if (ownerArticle == null && !articleCountIncreased)
+                    ownerArticle = section.Articles.ElementAtOrDefault(entry.ArticlePosition);
+                if (ownerArticle == null) continue;
+                bool clauseCountIncreased = ownerArticle.Clauses.Count >
+                    (oldClauseCounts.TryGetValue(entry.ArticlePosition, out var oldClCount) ? oldClCount : 0);
+                var newClause = ownerArticle.Clauses.FirstOrDefault(c => c.Text == entry.clause.Text);
+                if (newClause == null && !clauseCountIncreased)
+                    newClause = ownerArticle.Clauses.ElementAtOrDefault(entry.Position);
+                if (newClause != null)
+                    newClause.Image = entry.clause.Image;
+            }
+            foreach (var entry in ClausesWithTable)
+            {
+                var ownerArticle = section.Articles.FirstOrDefault(a => a.Title == entry.ArticleTitle);
+                if (ownerArticle == null && !articleCountIncreased)
+                    ownerArticle = section.Articles.ElementAtOrDefault(entry.ArticlePosition);
+                if (ownerArticle == null) continue;
+                bool clauseCountIncreased = ownerArticle.Clauses.Count >
+                    (oldClauseCounts.TryGetValue(entry.ArticlePosition, out var oldClCount) ? oldClCount : 0);
+                var newClause = ownerArticle.Clauses.FirstOrDefault(c => c.Text == entry.clause.Text);
+                if (newClause == null && !clauseCountIncreased)
+                    newClause = ownerArticle.Clauses.ElementAtOrDefault(entry.Position);
+                if (newClause != null)
+                    newClause.Table = entry.clause.Table;
+            }
+            foreach (var entry in ClausesWithLink)
+            {
+                var ownerArticle = section.Articles.FirstOrDefault(a => a.Title == entry.ArticleTitle);
+                if (ownerArticle == null && !articleCountIncreased)
+                    ownerArticle = section.Articles.ElementAtOrDefault(entry.ArticlePosition);
+                if (ownerArticle == null) continue;
+                bool clauseCountIncreased = ownerArticle.Clauses.Count >
+                    (oldClauseCounts.TryGetValue(entry.ArticlePosition, out var oldClCount) ? oldClCount : 0);
+                var newClause = ownerArticle.Clauses.FirstOrDefault(c => c.Text == entry.clause.Text);
+                if (newClause == null && !clauseCountIncreased)
+                    newClause = ownerArticle.Clauses.ElementAtOrDefault(entry.Position);
+                if (newClause != null)
+                {
+                    newClause.LinkText = entry.clause.LinkText;
+                    newClause.Url = entry.clause.Url;
+                }
+            }
+
+            // SubClause
+            foreach (var entry in SubClausesWithEndnoteId)
+            {
+                var ownerArticle = section.Articles.FirstOrDefault(a => a.Title == entry.ArticleTitle);
+                if (ownerArticle == null && !articleCountIncreased)
+                    ownerArticle = section.Articles.ElementAtOrDefault(entry.ArticlePosition);
+                if (ownerArticle == null) continue;
+                bool clauseCountIncreased = ownerArticle.Clauses.Count >
+                    (oldClauseCounts.TryGetValue(entry.ArticlePosition, out var oldClCount) ? oldClCount : 0);
+                var ownerClause = ownerArticle.Clauses.FirstOrDefault(c => c.Text == entry.ClauseText);
+                if (ownerClause == null && !clauseCountIncreased)
+                    ownerClause = ownerArticle.Clauses.ElementAtOrDefault(entry.ClausePosition);
+                if (ownerClause == null) continue;
+                bool subCountIncreased = ownerClause.SubClauses.Count >
+                    (oldSubClauseCounts.TryGetValue((entry.ArticlePosition, entry.ClausePosition), out var oldSubCount) ? oldSubCount : 0);
+                var newSub = ownerClause.SubClauses.FirstOrDefault(s => s.Text == entry.sub.Text);
+                if (newSub == null && !subCountIncreased)
+                    newSub = ownerClause.SubClauses.ElementAtOrDefault(entry.Position);
+                if (newSub != null)
+                    newSub.EndnoteId = entry.sub.EndnoteId;
+            }
+            foreach (var entry in SubClausesWithImage)
+            {
+                var ownerArticle = section.Articles.FirstOrDefault(a => a.Title == entry.ArticleTitle);
+                if (ownerArticle == null && !articleCountIncreased)
+                    ownerArticle = section.Articles.ElementAtOrDefault(entry.ArticlePosition);
+                if (ownerArticle == null) continue;
+                bool clauseCountIncreased = ownerArticle.Clauses.Count >
+                    (oldClauseCounts.TryGetValue(entry.ArticlePosition, out var oldClCount) ? oldClCount : 0);
+                var ownerClause = ownerArticle.Clauses.FirstOrDefault(c => c.Text == entry.ClauseText);
+                if (ownerClause == null && !clauseCountIncreased)
+                    ownerClause = ownerArticle.Clauses.ElementAtOrDefault(entry.ClausePosition);
+                if (ownerClause == null) continue;
+                bool subCountIncreased = ownerClause.SubClauses.Count >
+                    (oldSubClauseCounts.TryGetValue((entry.ArticlePosition, entry.ClausePosition), out var oldSubCount) ? oldSubCount : 0);
+                var newSub = ownerClause.SubClauses.FirstOrDefault(s => s.Text == entry.sub.Text);
+                if (newSub == null && !subCountIncreased)
+                    newSub = ownerClause.SubClauses.ElementAtOrDefault(entry.Position);
+                if (newSub != null)
+                    newSub.Image = entry.sub.Image;
+            }
+            foreach (var entry in SubClausesWithTable)
+            {
+                var ownerArticle = section.Articles.FirstOrDefault(a => a.Title == entry.ArticleTitle);
+                if (ownerArticle == null && !articleCountIncreased)
+                    ownerArticle = section.Articles.ElementAtOrDefault(entry.ArticlePosition);
+                if (ownerArticle == null) continue;
+                bool clauseCountIncreased = ownerArticle.Clauses.Count >
+                    (oldClauseCounts.TryGetValue(entry.ArticlePosition, out var oldClCount) ? oldClCount : 0);
+                var ownerClause = ownerArticle.Clauses.FirstOrDefault(c => c.Text == entry.ClauseText);
+                if (ownerClause == null && !clauseCountIncreased)
+                    ownerClause = ownerArticle.Clauses.ElementAtOrDefault(entry.ClausePosition);
+                if (ownerClause == null) continue;
+                bool subCountIncreased = ownerClause.SubClauses.Count >
+                    (oldSubClauseCounts.TryGetValue((entry.ArticlePosition, entry.ClausePosition), out var oldSubCount) ? oldSubCount : 0);
+                var newSub = ownerClause.SubClauses.FirstOrDefault(s => s.Text == entry.sub.Text);
+                if (newSub == null && !subCountIncreased)
+                    newSub = ownerClause.SubClauses.ElementAtOrDefault(entry.Position);
+                if (newSub != null)
+                    newSub.Table = entry.sub.Table;
+            }
+            // Finally, handle the case where the article ID has changed and the user has agreed to update all subsequent IDs
+
             if (ArticlesResult == MessageBoxResult.Yes)
             {
                 var currentList = section.Articles.ToList();
@@ -1454,6 +2206,7 @@ namespace LawEditor.Models.TreeClasses
 
                 CanRefresh = true;
             }
+
         }
 
         private static void ParseArticle(Article article, string text)
@@ -1487,37 +2240,69 @@ namespace LawEditor.Models.TreeClasses
             article.EndnoteId = null;
 
             List<int> IdesofClauses = article.Clauses.Select(c => c.Number).ToList();
+
+
             var oldSubClauseIds = article.Clauses
-                .ToDictionary(c => c.Number, c => c.SubClauses.Select(s => s.Number).ToList());
+      .GroupBy(c => c.Number)
+      .ToDictionary(
+          g => g.Key,
+          g => g.First().SubClauses.Select(s => s.Number).ToList());
 
 
-            //Speshial Elements of SubClauses
-            List<(int IdofClause, SubClause)> SubclausesWithEndnoteId = article.Clauses
-                .SelectMany(c => c.SubClauses, (c, s) => (IdofClause: c.Number, SubClause: s))
-                .Where(x => !string.IsNullOrEmpty(x.SubClause.EndnoteId))
+            // Special Elements of Clauses
+            List<(int Position, Clause clause)> ClausesWithEndnoteId = article.Clauses
+                .Select((c, pos) => (Position: pos, clause: c))
+                .Where(x => !string.IsNullOrEmpty(x.clause.EndnoteId))
+                .ToList();
+            List<(int Position, Clause clause)> ClausesWithImage = article.Clauses
+                .Select((c, pos) => (Position: pos, clause: c))
+                .Where(x => x.clause.Image != null)
+                .ToList();
+            List<(int Position, Clause clause)> ClausesWithTable = article.Clauses
+                .Select((c, pos) => (Position: pos, clause: c))
+                .Where(x => x.clause.Table != null)
+                .ToList();
+            List<(int Position, Clause clause)> ClausesWithLink = article.Clauses
+                .Select((c, pos) => (Position: pos, clause: c))
+                .Where(x => !string.IsNullOrEmpty(x.clause.LinkText))
                 .ToList();
 
-            List < (int IdofClause, SubClause) > SubclausesWithImage = article.Clauses
-                .SelectMany(c => c.SubClauses, (c, s) => (IdofClause: c.Number, SubClause: s))
-                .Where(x => x.SubClause.Image != null)
+            // Special Elements of SubClauses
+            List<(int ClausePosition, string ClauseText, int Position, SubClause sub)> SubClausesWithEndnoteId = article.Clauses
+                .Select((c, cPos) => (c, cPos))
+                .SelectMany(x => x.c.SubClauses.Select((sub, pos) => (
+                    ClausePosition: x.cPos,
+                    ClauseText: x.c.Text,
+                    Position: pos,
+                    sub: sub)))
+                .Where(x => !string.IsNullOrEmpty(x.sub.EndnoteId))
                 .ToList();
-            List<(int IdofClause, SubClause)> SubclausesWithTable = article.Clauses
-                .SelectMany(c => c.SubClauses, (c, s) => (IdofClause: c.Number, SubClause: s))
-                .Where(x => x.SubClause.Table != null)
+            List<(int ClausePosition, string ClauseText, int Position, SubClause sub)> SubClausesWithImage = article.Clauses
+                .Select((c, cPos) => (c, cPos))
+                .SelectMany(x => x.c.SubClauses.Select((sub, pos) => (
+                    ClausePosition: x.cPos,
+                    ClauseText: x.c.Text,
+                    Position: pos,
+                    sub: sub)))
+                .Where(x => x.sub.Image != null)
                 .ToList();
-            // Speshial Elements of Clauses
-            List<Clause> ClausesWithEndnoteId = article.Clauses
-                .Where(c => !string.IsNullOrEmpty(c.EndnoteId))
+            List<(int ClausePosition, string ClauseText, int Position, SubClause sub)> SubClausesWithTable = article.Clauses
+                .Select((c, cPos) => (c, cPos))
+                .SelectMany(x => x.c.SubClauses.Select((sub, pos) => (
+                    ClausePosition: x.cPos,
+                    ClauseText: x.c.Text,
+                    Position: pos,
+                    sub: sub)))
+                .Where(x => x.sub.Table != null)
                 .ToList();
-            List<Clause> ClausesWithImage = article.Clauses
-                .Where(c => c.Image != null)
-                .ToList();
-            List<Clause> ClausesWithTable = article.Clauses
-                .Where(c => c.Table != null)
-                .ToList(); 
-            List<Clause> ClausesWithLink = article.Clauses
-                .Where(c => !string.IsNullOrEmpty(c.LinkText))
-                .ToList();
+
+            // Шетчики специальных элементов
+            int oldClauseCount = article.Clauses.Count;
+            var oldSubClauseCountsForRestore = article.Clauses
+                .Select((c, cPos) => (cPos, count: c.SubClauses.Count))
+                .ToDictionary(x => x.cPos, x => x.count);
+
+            // Очистка текущих данных перед парсингом
 
             article.Clauses.Clear();
 
@@ -1530,11 +2315,7 @@ namespace LawEditor.Models.TreeClasses
             Clause currentClause = null;
             Clause subClausesTargetClause = null;
            
-            Table ClauseTabletoRestore = null;
-            Image ClauseImagetoRestore = null;
-            string ClauseEndnotetoRestore = null;
-            string ClauseLinkTexttoRestore = null;
-            string ClauseUrltoRestore = null;
+           
 
 
             // SubClause переменные
@@ -1548,9 +2329,7 @@ namespace LawEditor.Models.TreeClasses
             int positionOfChangedSubClauseElement = 0;
             SubClause currentSubClause = null;
 
-            Table subClauseTableToRestore = null;
-            Image subClauseImagetoRestore = null;
-            string subClauseEndnotetoRestore = null;
+           
 
             void ApplySubClauseChanges()
             {
@@ -1602,6 +2381,8 @@ namespace LawEditor.Models.TreeClasses
                          IdesofClauses[IdcounterofClauses] != newNumber))
                     {
                         clausesAsked = true;
+
+
                         ClausesResult = MessageBox.Show(
                             "Dəyişdirilmiş elementdən aşağıdakı bütün rəqəmsal ID-ləri yeniləmək istəyirsiniz?",
                             "Təsdiqləmə",
@@ -1615,12 +2396,21 @@ namespace LawEditor.Models.TreeClasses
                         }
                     }
 
+
+                   
+
                     currentClause = new Clause
                     {
                         Number = newNumber,
-                        Text = clauseMatch.Groups[2].Value
+                        Text = clauseMatch.Groups[2].Value,
+                        
                     };
+
                     article.Clauses.Add(currentClause);
+
+
+
+
                     IdcounterofClauses++;
 
                     idsOfSubClauses = oldSubClauseIds.TryGetValue(newNumber, out var oldSubs)
@@ -1644,12 +2434,19 @@ namespace LawEditor.Models.TreeClasses
                     if (IdcounterofClauses < IdesofClauses.Count)
                     {
                         var rest = Regex.Match(line, @"^\.\s+(.*)$").Groups[1].Value;
+                       
+
                         currentClause = new Clause
                         {
                             Number = IdesofClauses[IdcounterofClauses],
-                            Text = rest
+                            Text = rest,
+                           
+
                         };
                         article.Clauses.Add(currentClause);
+
+                        
+
                         clausesAsked = true;
                         IdcounterofClauses++;
 
@@ -1692,13 +2489,18 @@ namespace LawEditor.Models.TreeClasses
                             idsOfSubClausesSnapshot = new List<int>(idsOfSubClauses);
                         }
                     }
+                   
 
                     currentSubClause = new SubClause
                     {
                         Number = newSubNumber,
-                        Text = subMatch.Groups[2].Value
+                        Text = subMatch.Groups[2].Value,
+                       
                     };
                     currentClause.SubClauses.Add(currentSubClause);
+
+                    
+
                     idCounterOfSubClauses++;
                     continue;
                 }
@@ -1746,6 +2548,89 @@ namespace LawEditor.Models.TreeClasses
 
             // Применяем SubClause изменения для последнего Clause
             ApplySubClauseChanges();
+            // Restore Special Elements
+
+            // Clause
+            bool clauseCountIncreased = article.Clauses.Count > oldClauseCount;
+            foreach (var entry in ClausesWithEndnoteId)
+            {
+                var newClause = article.Clauses.FirstOrDefault(c => c.Text == entry.clause.Text);
+                if (newClause == null && !clauseCountIncreased)
+                    newClause = article.Clauses.ElementAtOrDefault(entry.Position);
+                if (newClause != null)
+                    newClause.EndnoteId = entry.clause.EndnoteId;
+            }
+            foreach (var entry in ClausesWithImage)
+            {
+                var newClause = article.Clauses.FirstOrDefault(c => c.Text == entry.clause.Text);
+                if (newClause == null && !clauseCountIncreased)
+                    newClause = article.Clauses.ElementAtOrDefault(entry.Position);
+                if (newClause != null)
+                    newClause.Image = entry.clause.Image;
+            }
+            foreach (var entry in ClausesWithTable)
+            {
+                var newClause = article.Clauses.FirstOrDefault(c => c.Text == entry.clause.Text);
+                if (newClause == null && !clauseCountIncreased)
+                    newClause = article.Clauses.ElementAtOrDefault(entry.Position);
+                if (newClause != null)
+                    newClause.Table = entry.clause.Table;
+            }
+            foreach (var entry in ClausesWithLink)
+            {
+                var newClause = article.Clauses.FirstOrDefault(c => c.Text == entry.clause.Text);
+                if (newClause == null && !clauseCountIncreased)
+                    newClause = article.Clauses.ElementAtOrDefault(entry.Position);
+                if (newClause != null)
+                {
+                    newClause.LinkText = entry.clause.LinkText;
+                    newClause.Url = entry.clause.Url;
+                }
+            }
+
+            // SubClause
+            foreach (var entry in SubClausesWithEndnoteId)
+            {
+                var ownerClause = article.Clauses.FirstOrDefault(c => c.Text == entry.ClauseText);
+                if (ownerClause == null && !clauseCountIncreased)
+                    ownerClause = article.Clauses.ElementAtOrDefault(entry.ClausePosition);
+                if (ownerClause == null) continue;
+                bool subCountIncreased = ownerClause.SubClauses.Count >
+                    (oldSubClauseCountsForRestore.TryGetValue(entry.ClausePosition, out var oldSubCount) ? oldSubCount : 0);
+                var newSub = ownerClause.SubClauses.FirstOrDefault(s => s.Text == entry.sub.Text);
+                if (newSub == null && !subCountIncreased)
+                    newSub = ownerClause.SubClauses.ElementAtOrDefault(entry.Position);
+                if (newSub != null)
+                    newSub.EndnoteId = entry.sub.EndnoteId;
+            }
+            foreach (var entry in SubClausesWithImage)
+            {
+                var ownerClause = article.Clauses.FirstOrDefault(c => c.Text == entry.ClauseText);
+                if (ownerClause == null && !clauseCountIncreased)
+                    ownerClause = article.Clauses.ElementAtOrDefault(entry.ClausePosition);
+                if (ownerClause == null) continue;
+                bool subCountIncreased = ownerClause.SubClauses.Count >
+                    (oldSubClauseCountsForRestore.TryGetValue(entry.ClausePosition, out var oldSubCount) ? oldSubCount : 0);
+                var newSub = ownerClause.SubClauses.FirstOrDefault(s => s.Text == entry.sub.Text);
+                if (newSub == null && !subCountIncreased)
+                    newSub = ownerClause.SubClauses.ElementAtOrDefault(entry.Position);
+                if (newSub != null)
+                    newSub.Image = entry.sub.Image;
+            }
+            foreach (var entry in SubClausesWithTable)
+            {
+                var ownerClause = article.Clauses.FirstOrDefault(c => c.Text == entry.ClauseText);
+                if (ownerClause == null && !clauseCountIncreased)
+                    ownerClause = article.Clauses.ElementAtOrDefault(entry.ClausePosition);
+                if (ownerClause == null) continue;
+                bool subCountIncreased = ownerClause.SubClauses.Count >
+                    (oldSubClauseCountsForRestore.TryGetValue(entry.ClausePosition, out var oldSubCount) ? oldSubCount : 0);
+                var newSub = ownerClause.SubClauses.FirstOrDefault(s => s.Text == entry.sub.Text);
+                if (newSub == null && !subCountIncreased)
+                    newSub = ownerClause.SubClauses.ElementAtOrDefault(entry.Position);
+                if (newSub != null)
+                    newSub.Table = entry.sub.Table;
+            }
         }
 
         private static void ParseClause(Clause clause, string text)
@@ -1773,18 +2658,30 @@ namespace LawEditor.Models.TreeClasses
            
             // About SubClauses: 
             List<int> IdesofSubclauses = clause.SubClauses.Select(sc => sc.Number).ToList();
-            List<SubClause> SubclausesWithTables = clause.SubClauses.Where(sc => sc.Table != null).ToList();
-            List<SubClause> SubclausesWithImages = clause.SubClauses.Where(sc => sc.Image != null).ToList();
-            List<SubClause> SubClausesWithEndnoteIds = clause.SubClauses.Where(sc => sc.EndnoteId != null).ToList();
+
+            List<(int Position, SubClause sub)> SubClausesWithEndnoteId = clause.SubClauses
+     .Select((sub, pos) => (Position: pos, sub: sub))
+     .Where(x => !string.IsNullOrEmpty(x.sub.EndnoteId))
+     .ToList();
+            List<(int Position, SubClause sub)> SubClausesWithImage = clause.SubClauses
+                .Select((sub, pos) => (Position: pos, sub: sub))
+                .Where(x => x.sub.Image != null)
+                .ToList();
+            List<(int Position, SubClause sub)> SubClausesWithTable = clause.SubClauses
+                .Select((sub, pos) => (Position: pos, sub: sub))
+                .Where(x => x.sub.Table != null)
+                .ToList();
 
             int IdcounterofSubclauses = 0;
             var SubclausesResult = MessageBoxResult.No;
             bool subclausesAsked = false;
             int IdofChangedSubclauseElement = 0;
             int PositionOfChangedSubclauseElement = 0;
-            Table tableToRestore = null;
-            Image imageToRestore = null;
-            string endnoteIdToRestore = null;
+
+            // Шетчики специальных элементов SubClause
+            int oldSubClauseCount = clause.SubClauses.Count;
+            // Очистка текущих данных перед парсингом
+
             clause.SubClauses.Clear();
             clause.EndnoteId = null;
 
@@ -1826,42 +2723,15 @@ namespace LawEditor.Models.TreeClasses
                     }
 
 
-                    foreach (var sub in SubclausesWithTables)
-                    {
-                        if (sub.Number == newNumber || sub.Text == subMatch.Groups[2].Value)
-                        {
-                            tableToRestore = sub.Table;
-                            break;
-                        }
-                    }
-                    foreach (var sub in SubclausesWithImages)
-                    {
-                        if (sub.Number == newNumber || sub.Text == subMatch.Groups[2].Value)
-                        {
-                            imageToRestore = sub.Image;
-                            break;
-                        }
-                    }
-                    foreach (var sub in SubClausesWithEndnoteIds)
-                    {
-                        if (sub.Number == newNumber || sub.Text == subMatch.Groups[2].Value)
-                        {
-                            endnoteIdToRestore = sub.EndnoteId;
-                            break;
-                        }
-                    }
+                   
 
                         clause.SubClauses.Add(new SubClause
                     {
                         Number = newNumber,
                         Text = subMatch.Groups[2].Value,
-                        Table = tableToRestore,
-                        Image = imageToRestore,
-                        EndnoteId = endnoteIdToRestore
+                        
                     });
-                    endnoteIdToRestore = null;
-                    imageToRestore = null;
-                    tableToRestore = null;
+                    
 
                     IdcounterofSubclauses++;
                     continue;
@@ -1890,6 +2760,33 @@ namespace LawEditor.Models.TreeClasses
                     var last = clause.SubClauses.Last();
                     last.Text = last.Text + "\n" + line;
                 }
+            }
+            // Restore Special Elements of SubClauses
+            bool subCountIncreased = clause.SubClauses.Count > oldSubClauseCount;
+
+            foreach (var entry in SubClausesWithEndnoteId)
+            {
+                var newSub = clause.SubClauses.FirstOrDefault(s => s.Text == entry.sub.Text);
+                if (newSub == null && !subCountIncreased)
+                    newSub = clause.SubClauses.ElementAtOrDefault(entry.Position);
+                if (newSub != null)
+                    newSub.EndnoteId = entry.sub.EndnoteId;
+            }
+            foreach (var entry in SubClausesWithImage)
+            {
+                var newSub = clause.SubClauses.FirstOrDefault(s => s.Text == entry.sub.Text);
+                if (newSub == null && !subCountIncreased)
+                    newSub = clause.SubClauses.ElementAtOrDefault(entry.Position);
+                if (newSub != null)
+                    newSub.Image = entry.sub.Image;
+            }
+            foreach (var entry in SubClausesWithTable)
+            {
+                var newSub = clause.SubClauses.FirstOrDefault(s => s.Text == entry.sub.Text);
+                if (newSub == null && !subCountIncreased)
+                    newSub = clause.SubClauses.ElementAtOrDefault(entry.Position);
+                if (newSub != null)
+                    newSub.Table = entry.sub.Table;
             }
 
             // Обработка изменения ID
@@ -2223,7 +3120,9 @@ namespace LawEditor.Models.TreeClasses
                                 @"^\d{1,2}\s+(yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr)\s+\d{4}");
                             if (dateMatch.Success)
                             {
-                                TransitionalProvisions.Date = line;
+                                TransitionalProvisions.Date = string.IsNullOrEmpty(TransitionalProvisions.Date)
+                                    ? line
+                                    : TransitionalProvisions.Date + "\n" + line;
                                 break;
                             }
 
@@ -2246,6 +3145,10 @@ namespace LawEditor.Models.TreeClasses
 
                             if (trPending)
                                 tr.Title = tr.Title + "\n" + line;
+                            else
+                                TransitionalProvisions.Date = string.IsNullOrEmpty(TransitionalProvisions.Date)
+                                    ? line
+                                    : TransitionalProvisions.Date + "\n" + line;
 
                             break;
                         }
