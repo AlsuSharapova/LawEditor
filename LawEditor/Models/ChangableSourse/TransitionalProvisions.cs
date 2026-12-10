@@ -12,8 +12,7 @@ namespace LawEditor.Models.ChangableSourse {
         public static string? Date { get; set; } = DateTime.Now.ToString("dd.MM.yyyy");
         public TransitionalProvisions() { }
         public TransitionalProvisions(string title) {
-            Title = title;
-           
+            Title = title;          
         }
         
         public void UpdateTransitionalProvision(int previousId,int newId) {

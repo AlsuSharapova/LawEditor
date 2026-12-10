@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 
 namespace LawEditor.Models.ChangableSourse {
-    public class SourceDocumentsList{
+    public class SourceDocumentsList {
         private static int counter = 1;
 
         public int Id { get; set; }
