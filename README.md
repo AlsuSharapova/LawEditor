@@ -42,3 +42,36 @@ LawEditor is an application for creating, editing, and converting legislative do
 Developed as part of a university internship at the Information Resources and Technologies Department of the Milli Məclis of the Republic of Azerbaijan.
 
 Contributed to the application's backend and domain logic, including Word document processing using the Open XML SDK.
+
+## Getting Started
+
+### Prerequisites
+
+Before running the application, make sure you have installed:
+
+- [Visual Studio 2022](https://visualstudio.microsoft.com/) with the **.NET desktop development** workload.
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+- Windows operating system.
+
+### Installation
+
+1. Clone the repository:
+
+   ```bash
+   git clone https://github.com/AlsuSharapova/LawEditor.git
+   ```
+
+2. Open the solution or project file (`.sln` or `.csproj`) in Visual Studio 2022.
+
+3. Wait for NuGet packages to be restored. The required `DocumentFormat.OpenXml` package is included in the project dependencies.
+
+4. Build the solution:
+   - Select **Build → Build Solution** in Visual Studio.
+   - Make sure the build completes successfully.
+
+5. Run the application:
+   - Press **F5** or select **Debug → Start Debugging**.
+
+The LawEditor application should now launch on your Windows machine.
+
+
